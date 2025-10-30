@@ -1,0 +1,297 @@
+Ex-1
+import numpy as np
+import matplotlib.pyplot as plt
+
+# Ranges
+T = np.arange(0, 41, 1)
+F = np.arange(0, 101, 1)
+
+# Temperature membership functions
+cold = lambda x: np.clip((20 - x) / 20, 0, 1)
+warm = lambda x: np.clip(np.minimum((x - 15) / 10, (35 - x) / 10), 0, 1)
+hot  = lambda x: np.clip((x - 30) / 10, 0, 1)
+
+# Fan speed membership functions
+slow   = lambda x: np.clip((50 - x) / 50, 0, 1)
+medium = lambda x: np.clip(np.minimum((x - 25) / 25, (75 - x) / 25), 0, 1)
+fast   = lambda x: np.clip((x - 50) / 50, 0, 1)
+
+# Fuzzy rule
+def fan_speed(t):
+    c, w, h = cold(t), warm(t), hot(t)
+    denom = (c + w + h)
+    if denom == 0:
+        return 0  # avoid division by zero
+    return (c*20 + w*50 + h*90) / denom
+
+# Example input
+temp = 28
+print(f"\nTemperature: {temp}°C")
+print(f"Calculated fan speed: {fan_speed(temp):.2f}%")
+
+# Plot Temperature Membership Functions
+plt.figure(figsize=(7, 4))
+plt.plot(T, cold(T), label='Cold')
+plt.plot(T, warm(T), label='Warm')
+plt.plot(T, hot(T), label='Hot')
+plt.xlabel('Temperature (°C)')
+plt.ylabel('Membership')
+plt.title('Temperature Membership Functions')
+plt.legend()
+plt.grid(True)
+plt.show()
+
+# Plot Fan Speed Membership Functions
+plt.figure(figsize=(7, 4))
+plt.plot(F, slow(F), label='Slow')
+plt.plot(F, medium(F), label='Medium')
+plt.plot(F, fast(F), label='Fast')
+plt.xlabel('Fan Speed (%)')
+plt.ylabel('Membership')
+plt.title('Fan Speed Membership Functions')
+plt.legend()
+plt.grid(True)
+plt.show()
+--------------------
+Ex-2
+import numpy as np
+
+class DiscretePerceptron:
+    def __init__(self, input_size):
+        self.w = np.zeros(input_size)
+        self.b = 0
+
+    def predict(self, x):
+        return 1 if np.dot(self.w, x) + self.b > 0 else 0
+
+    def train(self, X, y, lr=0.1, epochs=100):
+        for _ in range(epochs):
+            for xi, yi in zip(X, y):
+                err = yi - self.predict(xi)
+                self.w += lr * err * xi
+                self.b += lr * err
+
+# --- Main ---
+X = np.array([[2,3],[3,2],[1,1],[5,7],[6,8],[7,6]])
+y = np.array([0,0,0,1,1,1])
+
+p = DiscretePerceptron(2)
+p.train(X, y)
+
+for d in np.array([[4,5],[2,2]]):
+    print(f"Data {d} belongs to class {p.predict(d)}")
+--------------------------
+Ex-3
+import numpy as np  # ✅ Fixed spacing
+
+# Activation and derivative
+sigmoid = lambda x: 1 / (1 + np.exp(-x))
+dsigmoid = lambda x: x * (1 - x)
+
+# XOR data
+X = np.array([[0,0],[0,1],[1,0],[1,1]])
+y = np.array([[0],[1],[1],[0]])
+
+# Parameters
+np.random.seed(42)
+w1 = np.random.rand(2,2)
+w2 = np.random.rand(2,1)
+lr, epochs = 0.1, 10000
+
+# Training
+for _ in range(epochs):  # ✅ Fixed "inrange" → "in range"
+    h = sigmoid(X @ w1)
+    o = sigmoid(h @ w2)
+    e = y - o
+    w2 += h.T @ (e * dsigmoid(o)) * lr
+    w1 += X.T @ ((e * dsigmoid(o)) @ w2.T * dsigmoid(h)) * lr
+
+# Testing
+print("\nTrained Network Predictions:")
+for d in X:  # ✅ Fixed "for din X" → "for d in X"
+    h = sigmoid(d @ w1)
+    o = sigmoid(h @ w2)
+    print(f"Input: {d} => Predicted Output: {np.round(o[0],3)}")
+----------------
+Ex-4
+import numpy as np
+import matplotlib.pyplot as plt
+
+# Sample data
+np.random.seed(42)
+data = np.random.rand(100, 2)
+
+# SOM parameters
+gsize, lr, epochs = (10, 10), 0.2, 100
+weights = np.random.rand(*gsize, 2)
+
+# Training
+for e in range(epochs):  # ✅ Fixed "inrange"
+    for x in data:
+        # Best Matching Unit (BMU)
+        bmu = np.unravel_index(np.argmin(np.linalg.norm(weights - x, axis=-1)), gsize)
+        for i in range(gsize[0]):  # ✅ Fixed "foriinrange"
+            for j in range(gsize[1]):  # ✅ Fixed "inrange"
+                d = np.linalg.norm(np.array([i, j]) - bmu)
+                inf = np.exp(-d**2 / (2 * (e + 1)**2))  # Neighborhood influence
+                weights[i, j] += inf * lr * (x - weights[i, j])
+
+# Cluster map
+clusters = np.zeros(gsize, int)
+for i in range(gsize[0]):  # ✅ Fixed "foriinrange"
+    for j in range(gsize[1]):
+        clusters[i, j] = np.argmin(np.linalg.norm(data - weights[i, j], axis=-1))
+
+# Visualization
+plt.figure(figsize=(8, 8))
+plt.pcolormesh(clusters, cmap='viridis', shading='auto')
+plt.colorbar(label='Cluster')
+plt.scatter(data[:, 0] * gsize[0], data[:, 1] * gsize[1], c='r', s=10, label='Data')
+plt.legend()
+plt.title('Self-Organizing Map Clustering')
+plt.show()
+--------------------
+Ex-5
+import random
+import matplotlib.pyplot as plt
+
+# Fitness function
+f = lambda x: -x**2 + 6*x + 9  # A simple parabola
+
+# Genetic Algorithm function
+def GA(gen=50, size=100, lb=-10, ub=10, cr=0.7, mr=0.01):
+    pop = [random.uniform(lb, ub) for _ in range(size)]
+    hist = []
+    
+    for g in range(gen):
+        # Calculate fitness for each individual (ensure positive)
+        fit = [max(f(x), 1e-4) for x in pop]
+        new = []
+        
+        for _ in range(size // 2):
+            # Selection (roulette wheel)
+            p1, p2 = random.choices(pop, weights=fit, k=2)
+            
+            # Crossover
+            if random.random() < cr:
+                c1 = c2 = (p1 + p2) / 2
+            else:
+                c1, c2 = p1, p2
+            
+            # Mutation
+            if random.random() < mr: 
+                c1 += random.uniform(-1, 1)
+            if random.random() < mr: 
+                c2 += random.uniform(-1, 1)
+            
+            new += [c1, c2]
+        
+        # Replace population
+        pop = new[:size]
+        
+        # Track best individual
+        best = max(pop, key=f)
+        hist.append(f(best))
+        
+        print(f"Gen {g+1}: Best={round(best,4)}, Fit={round(f(best),4)}")
+    
+    return best, hist
+
+# Run the Genetic Algorithm
+best, hist = GA()
+print(f"\nBest: x={round(best,4)}, Fitness={round(f(best),4)}")
+
+# Visualization
+plt.plot(hist, 'b-o')
+plt.title('GA Fitness Over Generations')
+plt.xlabel('Generation')
+plt.ylabel('Best Fitness')
+plt.grid()
+plt.show()
+---------------
+EXP 6:
+
+import random, math, matplotlib.pyplot as plt
+def f(x, y): 
+    return math.sin(x) + math.sin(y)
+
+def init_pop(n, lb, ub): 
+    return [(random.uniform(lb, ub), random.uniform(lb, ub)) for _ in range(n)]
+
+def select(pop): 
+    fit = [f(x, y) for x, y in pop]
+    total = sum(fit)
+    return random.choices(pop, weights=[v/total for v in fit], k=2)
+
+def cross(p1, p2): 
+    return (p1[0], p2[1]), (p2[0], p1[1])
+
+def mutate(ind, p=0.05): 
+    x, y = ind
+    if random.random() < p: x += random.uniform(-0.1, 0.1)
+    if random.random() < p: y += random.uniform(-0.1, 0.1)
+    return x, y
+
+def GA(gens, size, lb, ub):
+    pop = init_pop(size, lb, ub)
+    best_fit = []
+    for _ in range(gens):
+        new = []
+        while len(new) < size:
+            p1, p2 = select(pop)
+            c1, c2 = cross(p1, p2)
+            new += [mutate(c1), mutate(c2)]
+        pop = new[:size]
+        best = max(pop, key=lambda i: f(*i))
+        best_fit.append(f(*best))
+        print(f"Gen {_+1}: Best {best}, Fit={round(f(*best),4)}")
+    return best, best_fit
+gens, size = 50, 100
+best, hist = GA(gens, size, -2*math.pi, 2*math.pi)
+print(f"\nBest: {best}, Fitness={round(f(*best),4)}")
+
+plt.plot(hist, 'bo-')
+plt.title("GA on f(x,y)=sin(x)+sin(y)")
+plt.xlabel("Generation"); plt.ylabel("Best Fitness"); plt.grid(); plt.show()
+------------------------
+EXP 7:
+
+import random, math
+
+def f(x, y, z):
+    return -(x*2 + y2 + z2) + 10(math.cos(2*math.pi*x) + math.cos(2*math.pi*y) + math.cos(2*math.pi*z))
+
+def init_pop(n, lb, ub):
+    return [(random.uniform(lb, ub), random.uniform(lb, ub), random.uniform(lb, ub)) for _ in range(n)]
+
+def select(pop):
+    fit = [f(*ind) for ind in pop]   # unpack tuple here
+    total = sum(fit)
+    return random.choices(pop, weights=[v/total for v in fit], k=2)
+
+def cross(p1, p2, p=0.7):
+    if random.random() < p:
+        a, b = random.random(), random.random()
+        return tuple(a*p1[i] + (1-a)*p2[i] for i in range(3)), tuple(b*p1[i] + (1-b)*p2[i] for i in range(3))
+    return p1, p2
+
+def mutate(ind, p=0.01):
+    return tuple(x + random.uniform(-0.1,0.1) if random.random()<p else x for x in ind)
+
+def GA(gens, size, lb, ub):
+    pop = init_pop(size, lb, ub)
+    for g in range(gens):
+        new = []
+        while len(new) < size:
+            p1, p2 = select(pop)
+            c1, c2 = cross(p1, p2)
+            new += [mutate(c1), mutate(c2)]
+        pop = new[:size]
+        best = max(pop, key=lambda ind: f(*ind))   # unpack tuple here
+        print(f"Gen {g+1}: Best={best}, Fitness={round(f(*best),4)}")
+    return max(pop, key=lambda ind: f(*ind))       # unpack tuple here
+
+best = GA(50, 100, -1, 1)
+print(f"\nBest solution: {best}, Fitness={round(f(*best),4)}")
+
+
